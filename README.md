@@ -62,9 +62,46 @@ Needs an Apple Silicon Mac (M1 or later), macOS 14 or later, Python 3.12 or 3.13
 git clone https://github.com/kramermusician/mouthpiece.git && bash mouthpiece/install.sh
 ```
 
-The installer is safe to run twice. It sets up a venv in `~/.mouthpiece/`, downloads the models, builds the signed app bundle, and starts it at login with launchd. Then, once: System Settings > Privacy & Security, add `~/.mouthpiece/Mouthpiece.app` under Accessibility and Input Monitoring (Cmd+Shift+G in the file picker to paste the path), and restart it with the command the installer prints. The mic prompt appears the first time you record.
+The installer is safe to run twice. It sets up a venv in `~/.mouthpiece/`, downloads the models (about 6 GB, so the first run takes a while), builds the signed app bundle, and starts it at login with launchd. Mouthpiece won't work until you do the permission steps below.
 
-If nothing is typed, check `~/Library/Logs/mouthpiece.log`. Each recording logs `clip 4.2s rms 0.0213`; rms 0.0 means macOS is blocking the mic.
+## macOS permissions (you have to do these by hand)
+
+macOS won't let an installer grant these, so you do them once after the first install. Mouthpiece needs three:
+
+| Permission | Why | What happens without it |
+|---|---|---|
+| Microphone | to record while you hold Right Option | recordings are silent and nothing is typed |
+| Input Monitoring | to notice Right Option while another app is in front | holding Right Option does nothing |
+| Accessibility | to press Cmd+V for you so the text lands at the cursor | transcripts are saved to history but never typed |
+
+Steps:
+
+1. Open System Settings > Privacy & Security > Accessibility.
+2. Click the + button at the bottom of the list (you may need to enter your Mac password).
+3. In the file picker, press Cmd+Shift+G, paste `~/.mouthpiece/Mouthpiece.app`, press Return, then click Open. The folder is hidden, which is why you paste the path instead of browsing to it.
+4. Make sure the switch next to Mouthpiece is on.
+5. Go back to Privacy & Security, open Input Monitoring, and do steps 2 to 4 again.
+6. Restart Mouthpiece so it picks up the new permissions. The installer prints this command at the end; with the default name it is:
+   ```
+   launchctl kickstart -k gui/$(id -u)/local.mouthpiece
+   ```
+   (If you installed with `MOUTHPIECE_ID=...`, put that name in place of `local.mouthpiece`.)
+7. Click into any text box, hold Right Option and say something. The first time, macOS asks whether Mouthpiece may use the microphone: click Allow. If you missed the prompt, turn Mouthpiece on under Privacy & Security > Microphone and restart it again (step 6).
+
+The entry is called Mouthpiece, not Python, and that's on purpose. python.org's Python can't get microphone access on its own (see "Things that took a while to figure out", item 1), so the installer wraps it in its own small app.
+
+Running the installer again keeps your permissions. The exception is when you've updated Python from python.org: the installer then rebuilds the app, and macOS treats it as a new app. Remove the old Mouthpiece entries with the minus button and do the steps again.
+
+### If it still doesn't work
+
+| What you see | Which permission | Fix |
+|---|---|---|
+| Menu bar stays on ⏳ for more than a minute | none: the models are still loading or failed | check the log (below) |
+| Holding Right Option doesn't turn the icon 🔴 | Input Monitoring | turn it on, then restart (step 6) |
+| Icon goes 🔴 then ✍️, but nothing is typed and the history fills up | Accessibility | turn it on, then restart |
+| Nothing is typed and the log shows `rms 0.0` | Microphone | turn it on under Microphone, then restart |
+
+The log is `~/Library/Logs/mouthpiece.log`. Each recording adds a line like `clip 4.2s rms 0.0213`. If it says rms 0.0, macOS is blocking the mic.
 
 Your settings live in `~/.mouthpiece/config.json`, your name list in `~/.mouthpiece/vocab.txt`, and every transcript in `~/.mouthpiece/history.jsonl` (local only).
 
